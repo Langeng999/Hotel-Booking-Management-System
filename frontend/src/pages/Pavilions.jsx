@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { api } from '../api/client'
 import { Building2, Plus, Search, Sparkles, Wrench, X } from 'lucide-react'
 import { useLanguage } from '../context/LanguageContext'
 
@@ -112,6 +113,7 @@ const INITIAL_ROOMS = [
   },
 ]
 
+
 const STATUS_FILTERS = ['All', 'Available', 'Occupied', 'Cleaning', 'Maintenance']
 
 const STATUS_STYLE = {
@@ -131,7 +133,28 @@ function Pavilions() {
   const { lang, t } = useLanguage()
   const isKm = lang === 'km'
 
-  const [rooms, setRooms] = useState(INITIAL_ROOMS)
+  const [rooms, setRooms] = useState([])
+
+  useEffect(() => {
+    api
+      .getRooms()
+      .then((data) =>
+        setRooms(
+          data.map((r) => ({
+            RoomID: r.room_id,
+            RoomNumber: r.room_number,
+            Floor: Number(r.room_number[0]),
+            RoomType: r.type_name,
+            Rate: Number(r.price_per_night),
+            Capacity: r.capacity,
+            Status: r.status[0] + r.status.slice(1).toLowerCase(),
+            ImageURL: DEFAULT_ROOM_IMAGE,
+          }))
+        )
+      )
+      .catch((err) => console.error('Could not load rooms:', err))
+  }, [])
+
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [floorFilter, setFloorFilter] = useState('All')
@@ -169,10 +192,15 @@ function Pavilions() {
     })
   }, [rooms, search, statusFilter, floorFilter])
 
-  const updateRoomStatus = (roomId, nextStatus) => {
-    setRooms((prev) =>
-      prev.map((r) => (r.RoomID === roomId ? { ...r, Status: nextStatus } : r))
-    )
+  const updateRoomStatus = async (roomId, nextStatus) => {
+    try {
+      await api.updateRoomStatus(roomId, nextStatus)
+      setRooms((prev) =>
+        prev.map((r) => (r.RoomID === roomId ? { ...r, Status: nextStatus } : r))
+      )
+    } catch (err) {
+      console.error('Could not save status:', err)
+    }
   }
 
   const handleImageFileChange = (e) => {
@@ -329,11 +357,10 @@ function Pavilions() {
                 key={status}
                 type="button"
                 onClick={() => setStatusFilter(status)}
-                className={`cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                  statusFilter === status
-                    ? 'bg-[#F4DCE3] text-[#A84F6B]'
-                    : 'text-[#6E5F66] hover:bg-[#FDF9FA] hover:text-[#2A2226]'
-                }`}
+                className={`cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${statusFilter === status
+                  ? 'bg-[#F4DCE3] text-[#A84F6B]'
+                  : 'text-[#6E5F66] hover:bg-[#FDF9FA] hover:text-[#2A2226]'
+                  }`}
               >
                 {t(status)}
               </button>
@@ -355,10 +382,9 @@ function Pavilions() {
                   className="h-full w-full object-cover"
                 />
                 <span
-                  className={`absolute top-3 right-3 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-                    STATUS_STYLE[room.Status] ||
+                  className={`absolute top-3 right-3 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${STATUS_STYLE[room.Status] ||
                     'border-[#EADCE2] bg-white text-[#2A2226]'
-                  }`}
+                    }`}
                 >
                   {t(room.Status)}
                 </span>

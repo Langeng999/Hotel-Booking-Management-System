@@ -20,4 +20,13 @@ class Room
         $this->pdo->prepare('UPDATE room SET status = ? WHERE room_id = ?')
             ->execute([$status, $id]);
     }
+    
+    public function create(string $number, int $typeId): int
+{
+    $stmt = $this->pdo->prepare(
+        'INSERT INTO room (room_number, room_type_id) VALUES (?, ?) RETURNING room_id'
+    );
+    $stmt->execute([$number, $typeId]);
+    return (int) $stmt->fetchColumn();
+} 
 }

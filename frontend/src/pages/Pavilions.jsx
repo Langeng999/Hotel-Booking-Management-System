@@ -6,112 +6,7 @@ import { useLanguage } from '../context/LanguageContext'
 const DEFAULT_ROOM_IMAGE =
   'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=500&q=80'
 
-const INITIAL_ROOMS = [
-  {
-    RoomID: 1,
-    RoomNumber: '101',
-    Floor: 1,
-    RoomTypeID: 1,
-    RoomType: 'Lotus Deluxe',
-    RoomTypeKm: 'បន្ទប់ផ្កាឈូក Deluxe',
-    Rate: 75,
-    Capacity: 2,
-    Status: 'Occupied',
-    ImageURL:
-      'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=500&q=80',
-  },
-  {
-    RoomID: 2,
-    RoomNumber: '102',
-    Floor: 1,
-    RoomTypeID: 1,
-    RoomType: 'Lotus Deluxe',
-    RoomTypeKm: 'បន្ទប់ផ្កាឈូក Deluxe',
-    Rate: 75,
-    Capacity: 2,
-    Status: 'Available',
-    ImageURL:
-      'https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=500&q=80',
-  },
-  {
-    RoomID: 3,
-    RoomNumber: '103',
-    Floor: 1,
-    RoomTypeID: 2,
-    RoomType: 'Royal Twin',
-    RoomTypeKm: 'បន្ទប់ភ្លោះ Royal',
-    Rate: 85,
-    Capacity: 2,
-    Status: 'Cleaning',
-    ImageURL:
-      'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=500&q=80',
-  },
-  {
-    RoomID: 4,
-    RoomNumber: '104',
-    Floor: 1,
-    RoomTypeID: 2,
-    RoomType: 'Royal Twin',
-    RoomTypeKm: 'បន្ទប់ភ្លោះ Royal',
-    Rate: 85,
-    Capacity: 3,
-    Status: 'Available',
-    ImageURL:
-      'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=500&q=80',
-  },
-  {
-    RoomID: 5,
-    RoomNumber: '201',
-    Floor: 2,
-    RoomTypeID: 3,
-    RoomType: 'Pavilion Suite',
-    RoomTypeKm: 'បន្ទប់ស្វីត Pavilion',
-    Rate: 120,
-    Capacity: 4,
-    Status: 'Occupied',
-    ImageURL:
-      'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=500&q=80',
-  },
-  {
-    RoomID: 6,
-    RoomNumber: '202',
-    Floor: 2,
-    RoomTypeID: 1,
-    RoomType: 'Lotus Deluxe',
-    RoomTypeKm: 'បន្ទប់ផ្កាឈូក Deluxe',
-    Rate: 75,
-    Capacity: 2,
-    Status: 'Available',
-    ImageURL:
-      'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=500&q=80',
-  },
-  {
-    RoomID: 7,
-    RoomNumber: '203',
-    Floor: 2,
-    RoomTypeID: 2,
-    RoomType: 'Royal Twin',
-    RoomTypeKm: 'បន្ទប់ភ្លោះ Royal',
-    Rate: 85,
-    Capacity: 2,
-    Status: 'Maintenance',
-    ImageURL:
-      'https://images.unsplash.com/photo-1595576508898-0ad5c879a061?auto=format&fit=crop&w=500&q=80',
-  },
-  {
-    RoomID: 8,
-    RoomNumber: '301',
-    Floor: 3,
-    RoomTypeID: 3,
-    RoomType: 'Pavilion Suite',
-    RoomTypeKm: 'បន្ទប់ស្វីត Pavilion',
-    Rate: 120,
-    Capacity: 4,
-    Status: 'Occupied',
-    ImageURL:
-      'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=500&q=80',
-  },
-]
+
 
 
 const STATUS_FILTERS = ['All', 'Available', 'Occupied', 'Cleaning', 'Maintenance']
@@ -124,9 +19,8 @@ const STATUS_STYLE = {
 }
 
 const ROOM_TYPES = [
-  { RoomTypeID: 1, name: 'Lotus Deluxe', nameKm: 'បន្ទប់ផ្កាឈូក Deluxe', rate: 75, capacity: 2 },
-  { RoomTypeID: 2, name: 'Royal Twin', nameKm: 'បន្ទប់ភ្លោះ Royal', rate: 85, capacity: 3 },
-  { RoomTypeID: 3, name: 'Pavilion Suite', nameKm: 'បន្ទប់ស្វីត Pavilion', rate: 120, capacity: 4 },
+  { RoomTypeID: 1, name: 'Pavilion Deluxe', nameKm: 'Pavilion Deluxe', rate: 65, capacity: 2 },
+  { RoomTypeID: 2, name: 'Lotus Suite', nameKm: 'Lotus Suite', rate: 110, capacity: 4 },
 ]
 
 function Pavilions() {

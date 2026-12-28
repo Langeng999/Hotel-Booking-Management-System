@@ -1,4 +1,4 @@
-const API_BASE =
+export const API_BASE =
   import.meta.env.VITE_API_URL ||
   'http://localhost/Hotel-Booking-Management-System/backend/api'
 
@@ -37,4 +37,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+      uploadRoomImage: async (roomId, file) => {
+    const body = new FormData()
+    body.append('image', file)
+    const res = await fetch(`${API_BASE}/rooms/${roomId}/image`, { method: 'POST', body })
+    if (!res.ok) throw new Error(await res.text())
+  },
 }

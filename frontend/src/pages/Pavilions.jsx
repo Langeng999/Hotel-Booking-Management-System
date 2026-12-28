@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { api } from '../api/client'
+import { api, API_BASE } from '../api/client'
 import { Building2, Plus, Search, Sparkles, Wrench, X } from 'lucide-react'
 import { useLanguage } from '../context/LanguageContext'
 
@@ -27,9 +27,10 @@ function Pavilions() {
   const { lang, t } = useLanguage()
   const isKm = lang === 'km'
 
+  const [imageFile, setImageFile] = useState(null)
   const [rooms, setRooms] = useState([])
 
-  useEffect(() => {
+    useEffect(() => {
     api
       .getRooms()
       .then((data) =>
@@ -42,7 +43,7 @@ function Pavilions() {
             Rate: Number(r.price_per_night),
             Capacity: r.capacity,
             Status: r.status[0] + r.status.slice(1).toLowerCase(),
-            ImageURL: DEFAULT_ROOM_IMAGE,
+            ImageURL: r.image_path ? `${API_BASE}/${r.image_path}` : DEFAULT_ROOM_IMAGE,
           }))
         )
       )
@@ -97,47 +98,59 @@ function Pavilions() {
     }
   }
 
-  const handleImageFileChange = (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const preview = URL.createObjectURL(file)
-    setImagePreview(preview)
-    setImageUrl('')
-  }
-
-  const resetModal = () => {
+ const handleImageFileChange = (e) => {
+  const file = e.target.files?.[0]
+  if (!file) return
+  setImageFile(file)
+  const preview = URL.createObjectURL(file)
+  setImagePreview(preview)
+  setImageUrl('')
+}
+    const resetModal = () => {
     setRoomNumber('')
     setFloor(1)
     setRoomTypeId(1)
     setImageUrl('')
     setImagePreview('')
+    setImageFile(null)
     setIsAddOpen(false)
   }
 
-  const handleAddRoom = (e) => {
+  const handleAddRoom = async (e) => {
     e.preventDefault()
     const cleanNum = roomNumber.trim()
     if (!cleanNum) return
 
-    const typeObj =
-      ROOM_TYPES.find((rt) => rt.RoomTypeID === Number(roomTypeId)) ||
-      ROOM_TYPES[0]
+    const type =
+      ROOM_TYPES.find((rt) => rt.RoomTypeID === Number(roomTypeId)) || ROOM_TYPES[0]
 
-    const newRoom = {
-      RoomID: Date.now(),
-      RoomNumber: cleanNum,
-      Floor: Number(floor),
-      RoomTypeID: typeObj.RoomTypeID,
-      RoomType: typeObj.name,
-      RoomTypeKm: typeObj.nameKm,
-      Rate: typeObj.rate,
-      Capacity: typeObj.capacity,
-      Status: 'Available',
-      ImageURL: imagePreview || imageUrl.trim() || DEFAULT_ROOM_IMAGE,
+    try {
+      const saved = await api.createRoom({
+        RoomNumber: cleanNum,
+        RoomTypeID: type.RoomTypeID,
+      })
+
+      if (imageFile) await api.uploadRoomImage(saved.room_id, imageFile)
+
+      setRooms((prev) => [
+        ...prev,
+        {
+          RoomID: saved.room_id,
+          RoomNumber: cleanNum,
+          Floor: Number(floor),
+          RoomTypeID: type.RoomTypeID,
+          RoomType: type.name,
+          RoomTypeKm: type.nameKm,
+          Rate: type.rate,
+          Capacity: type.capacity,
+          Status: 'Available',
+          ImageURL: imagePreview || imageUrl.trim() || DEFAULT_ROOM_IMAGE,
+        },
+      ])
+      resetModal()
+    } catch (err) {
+      alert('Could not add room: ' + err.message)
     }
-
-    setRooms((prev) => [...prev, newRoom])
-    resetModal()
   }
 
   return (

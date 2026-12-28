@@ -50,4 +50,31 @@ class RoomController
 
         Response::json(['success' => true, 'room_id' => $id], 201);
     }
+
+    public function uploadImage(int $id): void
+    {
+        $file = $_FILES['image'] ?? null;
+        if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
+            Response::error('Upload failed. Use an image under 2 MB');
+        }
+
+        $info = getimagesize($file['tmp_name']);
+        $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$info['mime'] ?? ''] ?? null;
+        if (!$ext) {
+            Response::error('Only JPG, PNG or WEBP images are allowed');
+        }
+
+        $dir = __DIR__ . '/../public/uploads';
+        if (!is_dir($dir)) {
+            mkdir($dir);
+        }
+
+        $name = "room-$id-" . time() . ".$ext";
+        if (!move_uploaded_file($file['tmp_name'], "$dir/$name")) {
+            Response::error('Could not save the image', 500);
+        }
+
+        $this->room->setImage($id, "uploads/$name");
+        Response::json(['success' => true]);
+    }
 }

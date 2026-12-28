@@ -29,4 +29,10 @@ class Room
     $stmt->execute([$number, $typeId]);
     return (int) $stmt->fetchColumn();
 } 
+
+public function setImage(int $id, string $path): void
+{
+    $this->pdo->prepare('UPDATE room SET image_path = ? WHERE room_id = ?')
+        ->execute([$path, $id]);
+}
 }

@@ -1,0 +1,135 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Kantumruy Pro", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Kantumruy Pro", Georgia, serif;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+  }
+
+  html[lang="km"],
+  html[lang="km"] body,
+  html[lang="km"] .font-serif,
+  html[lang="km"] button,
+  html[lang="km"] input,
+  html[lang="km"] select,
+  html[lang="km"] textarea {
+    font-family: "Kantumruy Pro", sans-serif;
+  }
+
+ @layer base {
+  @media print {
+    aside,
+    header,
+    .no-print {
+      display: none !important;
+    }
+
+    html,
+    body,
+    #root,
+    main {
+      height: auto !important;
+      overflow: visible !important;
+      background: #ffffff !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+
+    .receipt-sheet {
+      max-width: 100% !important;
+      padding: 0 !important;
+    }
+
+    * {
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+  }
+}
+
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 0;
+  }
+
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .payment-slip-print,
+  .payment-slip-print * {
+    visibility: visible;
+  }
+
+  .payment-slip-print {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 80mm !important;
+    margin: 0 !important;
+    padding: 4mm !important;
+    box-shadow: none !important;
+  }
+}
+@keyframes lotusSlideLoop {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.lotus-slide-track {
+  display: inline-flex;
+  width: max-content;
+  will-change: transform;
+  animation: lotusSlideLoop 26s linear infinite;
+}
+
+.lotus-slide-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2rem;
+  padding-right: 2rem;
+}
+
+.lotus-slide-track:hover {
+  animation-play-state: paused;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+} 
+.lotus-slide-mask {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 18px,
+    #000 calc(100% - 24px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 18px,
+    #000 calc(100% - 24px),
+    transparent 100%
+  );
+}
+}

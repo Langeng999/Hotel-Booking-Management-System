@@ -42,4 +42,15 @@ if ($method === 'PATCH' && preg_match('#^/rooms/(\d+)/status$#', $route, $m)) {
     Response::json(['success' => true]);
 }
 
+require_once __DIR__ . '/../controllers/RoomController.php';
+$rooms = new RoomController($pdo);
+
+if ($route === '/rooms' && $method === 'GET') {
+    $rooms->index();
+}
+
+if ($method === 'PATCH' && preg_match('#^/rooms/(\d+)/status$#', $route, $m)) {
+    $rooms->updateStatus((int) $m[1]);
+}
+
 Response::error('Endpoint not found: ' . $route, 404);

@@ -10,10 +10,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 try {
-    $pdo = new PDO(
+        $pdo = new PDO(
         'pgsql:host=127.0.0.1;port=5432;dbname=lotus_pavilion',
         'postgres',
-        '123456789',
+        require __DIR__ . '/database.local.php',
         [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,

@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, API_BASE } from '../api/client'
-import { Building2, Plus, Search, Sparkles, Wrench, X } from 'lucide-react'
+import {
+  Building2,
+  Pencil,
+  Plus,
+  Search,
+  Sparkles,
+  Trash2,
+  Wrench,
+  X,
+} from 'lucide-react'
 import { useLanguage } from '../context/LanguageContext'
 
 const DEFAULT_ROOM_IMAGE =
   'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=500&q=80'
-
-
-
 
 const STATUS_FILTERS = ['All', 'Available', 'Occupied', 'Cleaning', 'Maintenance']
 
@@ -23,43 +29,69 @@ const ROOM_TYPES = [
   { RoomTypeID: 2, name: 'Lotus Suite', nameKm: 'Lotus Suite', rate: 110, capacity: 4 },
 ]
 
+function inferFloor(roomNumber) {
+  const match = String(roomNumber || '').match(/\d/)
+  return match ? Number(match[0]) : 1
+}
+
+function formatStatus(rawStatus) {
+  if (!rawStatus) return 'Available'
+  const lower = String(rawStatus).toLowerCase()
+  return lower.charAt(0).toUpperCase() + lower.slice(1)
+}
+
 function Pavilions() {
   const { lang, t } = useLanguage()
   const isKm = lang === 'km'
 
-  const [imageFile, setImageFile] = useState(null)
   const [rooms, setRooms] = useState([])
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('All')
+  const [floorFilter, setFloorFilter] = useState('All')
 
-    useEffect(() => {
+  // Add / Edit modal state
+  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [editingRoom, setEditingRoom] = useState(null)
+  const [roomNumber, setRoomNumber] = useState('')
+  const [floor, setFloor] = useState(1)
+  const [roomTypeId, setRoomTypeId] = useState(1)
+  const [roomStatus, setRoomStatus] = useState('Available')
+  const [imageUrl, setImageUrl] = useState('')
+  const [imagePreview, setImagePreview] = useState('')
+  const [imageFile, setImageFile] = useState(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // Delete modal state
+  const [roomToDelete, setRoomToDelete] = useState(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  useEffect(() => {
     api
       .getRooms()
       .then((data) =>
         setRooms(
-          data.map((r) => ({
-            RoomID: r.room_id,
-            RoomNumber: r.room_number,
-            Floor: Number(r.room_number[0]),
-            RoomType: r.type_name,
-            Rate: Number(r.price_per_night),
-            Capacity: r.capacity,
-            Status: r.status[0] + r.status.slice(1).toLowerCase(),
-            ImageURL: r.image_path ? `${API_BASE}/${r.image_path}` : DEFAULT_ROOM_IMAGE,
-          }))
+          data.map((r) => {
+            const matchedType =
+              ROOM_TYPES.find((rt) => rt.RoomTypeID === Number(r.room_type_id)) ||
+              ROOM_TYPES.find((rt) => rt.name === r.type_name)
+
+            return {
+              RoomID: r.room_id,
+              RoomNumber: String(r.room_number),
+              Floor: Number(r.floor) || inferFloor(r.room_number),
+              RoomTypeID: Number(r.room_type_id) || matchedType?.RoomTypeID || 1,
+              RoomType: r.type_name || matchedType?.name || 'Pavilion Deluxe',
+              RoomTypeKm: matchedType?.nameKm || r.type_name || 'Pavilion Deluxe',
+              Rate: Number(r.price_per_night) || matchedType?.rate || 65,
+              Capacity: Number(r.capacity) || matchedType?.capacity || 2,
+              Status: formatStatus(r.status),
+              ImageURL: r.image_path ? `${API_BASE}/${r.image_path}` : DEFAULT_ROOM_IMAGE,
+            }
+          })
         )
       )
       .catch((err) => console.error('Could not load rooms:', err))
   }, [])
-
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('All')
-  const [floorFilter, setFloorFilter] = useState('All')
-  const [isAddOpen, setIsAddOpen] = useState(false)
-
-  const [roomNumber, setRoomNumber] = useState('')
-  const [floor, setFloor] = useState(1)
-  const [roomTypeId, setRoomTypeId] = useState(1)
-  const [imageUrl, setImageUrl] = useState('')
-  const [imagePreview, setImagePreview] = useState('')
 
   const counts = useMemo(() => {
     return {
@@ -87,6 +119,42 @@ function Pavilions() {
     })
   }, [rooms, search, statusFilter, floorFilter])
 
+  const resetModal = () => {
+    setEditingRoom(null)
+    setRoomNumber('')
+    setFloor(1)
+    setRoomTypeId(1)
+    setRoomStatus('Available')
+    setImageUrl('')
+    setImagePreview('')
+    setImageFile(null)
+    setIsFormOpen(false)
+  }
+
+  const openAddModal = () => {
+    setEditingRoom(null)
+    setRoomNumber('')
+    setFloor(1)
+    setRoomTypeId(1)
+    setRoomStatus('Available')
+    setImageUrl('')
+    setImagePreview('')
+    setImageFile(null)
+    setIsFormOpen(true)
+  }
+
+  const openEditModal = (room) => {
+    setEditingRoom(room)
+    setRoomNumber(room.RoomNumber)
+    setFloor(room.Floor || inferFloor(room.RoomNumber))
+    setRoomTypeId(room.RoomTypeID || 1)
+    setRoomStatus(room.Status || 'Available')
+    setImageUrl(room.ImageURL === DEFAULT_ROOM_IMAGE ? '' : room.ImageURL)
+    setImagePreview('')
+    setImageFile(null)
+    setIsFormOpen(true)
+  }
+
   const updateRoomStatus = async (roomId, nextStatus) => {
     try {
       await api.updateRoomStatus(roomId, nextStatus)
@@ -95,61 +163,134 @@ function Pavilions() {
       )
     } catch (err) {
       console.error('Could not save status:', err)
+      alert(
+        (isKm ? 'មិនអាចរក្សាទុកស្ថានភាពបានទេ៖ ' : 'Could not save status: ') +
+          err.message
+      )
     }
   }
 
- const handleImageFileChange = (e) => {
-  const file = e.target.files?.[0]
-  if (!file) return
-  setImageFile(file)
-  const preview = URL.createObjectURL(file)
-  setImagePreview(preview)
-  setImageUrl('')
-}
-    const resetModal = () => {
-    setRoomNumber('')
-    setFloor(1)
-    setRoomTypeId(1)
+  const handleImageFileChange = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setImageFile(file)
+    setImagePreview(URL.createObjectURL(file))
     setImageUrl('')
-    setImagePreview('')
-    setImageFile(null)
-    setIsAddOpen(false)
   }
 
-  const handleAddRoom = async (e) => {
+  const handleSaveRoom = async (e) => {
     e.preventDefault()
     const cleanNum = roomNumber.trim()
-    if (!cleanNum) return
+    if (!cleanNum || isSubmitting) return
 
     const type =
       ROOM_TYPES.find((rt) => rt.RoomTypeID === Number(roomTypeId)) || ROOM_TYPES[0]
 
+    setIsSubmitting(true)
     try {
-      const saved = await api.createRoom({
-        RoomNumber: cleanNum,
-        RoomTypeID: type.RoomTypeID,
-      })
-
-      if (imageFile) await api.uploadRoomImage(saved.room_id, imageFile)
-
-      setRooms((prev) => [
-        ...prev,
-        {
-          RoomID: saved.room_id,
+      if (editingRoom) {
+        const payload = {
           RoomNumber: cleanNum,
           Floor: Number(floor),
           RoomTypeID: type.RoomTypeID,
-          RoomType: type.name,
-          RoomTypeKm: type.nameKm,
-          Rate: type.rate,
-          Capacity: type.capacity,
-          Status: 'Available',
-          ImageURL: imagePreview || imageUrl.trim() || DEFAULT_ROOM_IMAGE,
-        },
-      ])
+          Status: roomStatus.toUpperCase(),
+          ImageURL: imageUrl.trim() || null,
+        }
+
+        const updated = api.updateRoom
+          ? await api.updateRoom(editingRoom.RoomID, payload)
+          : null
+
+        if (imageFile && api.uploadRoomImage) {
+          await api.uploadRoomImage(editingRoom.RoomID, imageFile)
+        }
+
+        const nextImage =
+          imagePreview ||
+          (updated?.image_path ? `${API_BASE}/${updated.image_path}` : '') ||
+          imageUrl.trim() ||
+          editingRoom.ImageURL ||
+          DEFAULT_ROOM_IMAGE
+
+        setRooms((prev) =>
+          prev.map((r) =>
+            r.RoomID === editingRoom.RoomID
+              ? {
+                  ...r,
+                  RoomNumber: updated?.room_number ?? cleanNum,
+                  Floor: Number(updated?.floor ?? floor),
+                  RoomTypeID: Number(updated?.room_type_id ?? type.RoomTypeID),
+                  RoomType: updated?.type_name ?? type.name,
+                  RoomTypeKm: type.nameKm,
+                  Rate: Number(updated?.price_per_night ?? type.rate),
+                  Capacity: Number(updated?.capacity ?? type.capacity),
+                  Status: formatStatus(updated?.status ?? roomStatus),
+                  ImageURL: nextImage,
+                }
+              : r
+          )
+        )
+      } else {
+        const saved = await api.createRoom({
+          RoomNumber: cleanNum,
+          Floor: Number(floor),
+          RoomTypeID: type.RoomTypeID,
+          Status: roomStatus.toUpperCase(),
+        })
+
+        if (imageFile && api.uploadRoomImage) {
+          await api.uploadRoomImage(saved.room_id, imageFile)
+        }
+
+        setRooms((prev) => [
+          ...prev,
+          {
+            RoomID: saved.room_id,
+            RoomNumber: saved.room_number ?? cleanNum,
+            Floor: Number(saved.floor ?? floor),
+            RoomTypeID: type.RoomTypeID,
+            RoomType: type.name,
+            RoomTypeKm: type.nameKm,
+            Rate: type.rate,
+            Capacity: type.capacity,
+            Status: formatStatus(saved.status ?? roomStatus),
+            ImageURL:
+              imagePreview ||
+              (saved.image_path ? `${API_BASE}/${saved.image_path}` : '') ||
+              imageUrl.trim() ||
+              DEFAULT_ROOM_IMAGE,
+          },
+        ])
+      }
+
       resetModal()
     } catch (err) {
-      alert('Could not add room: ' + err.message)
+      alert(
+        (isKm ? 'មិនអាចរក្សាទុកបន្ទប់បានទេ៖ ' : 'Could not save room: ') +
+          err.message
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!roomToDelete || isDeleting) return
+
+    setIsDeleting(true)
+    try {
+      if (api.deleteRoom) {
+        await api.deleteRoom(roomToDelete.RoomID)
+      }
+      setRooms((prev) => prev.filter((r) => r.RoomID !== roomToDelete.RoomID))
+      setRoomToDelete(null)
+    } catch (err) {
+      alert(
+        (isKm ? 'មិនអាចលុបបន្ទប់បានទេ៖ ' : 'Could not delete room: ') +
+          err.message
+      )
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -171,7 +312,7 @@ function Pavilions() {
 
           <button
             type="button"
-            onClick={() => setIsAddOpen(true)}
+            onClick={openAddModal}
             className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-full bg-[#B45373] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#993E5C]"
           >
             <Plus size={16} strokeWidth={2.4} />
@@ -249,9 +390,7 @@ function Pavilions() {
               onChange={(e) => setFloorFilter(e.target.value)}
               className="rounded-xl border border-[#EADCE2] bg-[#FAF7F8] px-3.5 py-2 text-sm text-[#2A2226] outline-none focus:border-[#C96A88]"
             >
-              <option value="All">
-                {isKm ? 'គ្រប់ជាន់' : 'All Floors'}
-              </option>
+              <option value="All">{isKm ? 'គ្រប់ជាន់' : 'All Floors'}</option>
               <option value="1">{isKm ? 'ជាន់ទី ១' : 'Floor 1'}</option>
               <option value="2">{isKm ? 'ជាន់ទី ២' : 'Floor 2'}</option>
               <option value="3">{isKm ? 'ជាន់ទី ៣' : 'Floor 3'}</option>
@@ -264,10 +403,11 @@ function Pavilions() {
                 key={status}
                 type="button"
                 onClick={() => setStatusFilter(status)}
-                className={`cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${statusFilter === status
-                  ? 'bg-[#F4DCE3] text-[#A84F6B]'
-                  : 'text-[#6E5F66] hover:bg-[#FDF9FA] hover:text-[#2A2226]'
-                  }`}
+                className={`cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  statusFilter === status
+                    ? 'bg-[#F4DCE3] text-[#A84F6B]'
+                    : 'text-[#6E5F66] hover:bg-[#FDF9FA] hover:text-[#2A2226]'
+                }`}
               >
                 {t(status)}
               </button>
@@ -289,12 +429,32 @@ function Pavilions() {
                   className="h-full w-full object-cover"
                 />
                 <span
-                  className={`absolute top-3 right-3 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${STATUS_STYLE[room.Status] ||
+                  className={`absolute top-3 right-3 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                    STATUS_STYLE[room.Status] ||
                     'border-[#EADCE2] bg-white text-[#2A2226]'
-                    }`}
+                  }`}
                 >
                   {t(room.Status)}
                 </span>
+
+                <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(room)}
+                    title={isKm ? 'កែប្រែបន្ទប់' : 'Edit Room'}
+                    className="cursor-pointer rounded-lg border border-[#EADCE2] bg-white/95 p-1.5 text-[#2A2226] shadow-sm transition-colors hover:border-[#C96A88] hover:text-[#A84F6B]"
+                  >
+                    <Pencil size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRoomToDelete(room)}
+                    title={isKm ? 'លុបបន្ទប់' : 'Delete Room'}
+                    className="cursor-pointer rounded-lg border border-[#E7C2CE] bg-white/95 p-1.5 text-[#A84F6B] shadow-sm transition-colors hover:bg-[#F4DCE3]"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
               </div>
 
               <div className="flex flex-1 flex-col justify-between p-4">
@@ -371,14 +531,20 @@ function Pavilions() {
         )}
       </div>
 
-      {/* Add Room Modal */}
-      {isAddOpen && (
+      {/* Add / Edit Room Modal */}
+      {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2A2226]/45 p-4">
           <div className="w-full max-w-lg rounded-2xl border border-[#EADCE2] bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between border-b border-[#EADCE2] pb-4">
               <div>
                 <h2 className="font-serif text-2xl leading-snug font-bold text-[#2A2226]">
-                  {isKm ? 'បន្ថែមបន្ទប់ថ្មី' : 'Add New Room'}
+                  {editingRoom
+                    ? isKm
+                      ? 'កែប្រែបន្ទប់'
+                      : 'Edit Room'
+                    : isKm
+                      ? 'បន្ថែមបន្ទប់ថ្មី'
+                      : 'Add New Room'}
                 </h2>
                 <p className="text-xs text-[#6E5F66]">
                   {isKm ? 'ភ្ជាប់ជាមួយ RoomType និងជាន់' : 'Linked to RoomType & Floor'}
@@ -393,19 +559,37 @@ function Pavilions() {
               </button>
             </div>
 
-            <form onSubmit={handleAddRoom} className="mt-4 space-y-4">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#2A2226]">
-                  {isKm ? 'លេខបន្ទប់' : 'Room Number'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={roomNumber}
-                  onChange={(e) => setRoomNumber(e.target.value)}
-                  placeholder="302"
-                  className="w-full rounded-xl border border-[#EADCE2] bg-[#FAF7F8] px-3.5 py-2 text-sm outline-none focus:border-[#C96A88] focus:bg-white"
-                />
+            <form onSubmit={handleSaveRoom} className="mt-4 space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#2A2226]">
+                    {isKm ? 'លេខបន្ទប់' : 'Room Number'}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={roomNumber}
+                    onChange={(e) => setRoomNumber(e.target.value)}
+                    placeholder="302"
+                    className="w-full rounded-xl border border-[#EADCE2] bg-[#FAF7F8] px-3.5 py-2 text-sm outline-none focus:border-[#C96A88] focus:bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#2A2226]">
+                    {t('status')}
+                  </label>
+                  <select
+                    value={roomStatus}
+                    onChange={(e) => setRoomStatus(e.target.value)}
+                    className="w-full rounded-xl border border-[#EADCE2] bg-[#FAF7F8] px-3 py-2 text-sm outline-none focus:border-[#C96A88]"
+                  >
+                    <option value="Available">{t('Available')}</option>
+                    <option value="Occupied">{t('Occupied')}</option>
+                    <option value="Cleaning">{t('Cleaning')}</option>
+                    <option value="Maintenance">{t('Maintenance')}</option>
+                  </select>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-[120px_1fr]">
@@ -450,7 +634,12 @@ function Pavilions() {
                 <div className="flex items-center gap-3">
                   <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#EADCE2] bg-[#FAF7F8]">
                     <img
-                      src={imagePreview || imageUrl || DEFAULT_ROOM_IMAGE}
+                      src={
+                        imagePreview ||
+                        imageUrl ||
+                        editingRoom?.ImageURL ||
+                        DEFAULT_ROOM_IMAGE
+                      }
                       alt="Preview"
                       className="h-full w-full object-cover"
                     />
@@ -491,12 +680,87 @@ function Pavilions() {
                 </button>
                 <button
                   type="submit"
-                  className="cursor-pointer rounded-xl bg-[#C96A88] px-5 py-2 text-xs font-semibold text-white hover:bg-[#A84F6B]"
+                  disabled={isSubmitting}
+                  className="cursor-pointer rounded-xl bg-[#C96A88] px-5 py-2 text-xs font-semibold text-white hover:bg-[#A84F6B] disabled:opacity-60"
                 >
-                  {isKm ? 'រក្សាទុក' : 'Save Room'}
+                  {isSubmitting
+                    ? isKm
+                      ? 'កំពុងរក្សាទុក...'
+                      : 'Saving...'
+                    : editingRoom
+                      ? isKm
+                        ? 'ធ្វើបច្ចុប្បន្នភាព'
+                        : 'Update Room'
+                      : isKm
+                        ? 'រក្សាទុក'
+                        : 'Save Room'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {roomToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2A2226]/45 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-[#EADCE2] bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between border-b border-[#EADCE2] pb-3">
+              <h2 className="font-serif text-xl font-bold text-[#2A2226]">
+                {isKm ? 'បញ្ជាក់ការលុបបន្ទប់' : 'Delete Room'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setRoomToDelete(null)}
+                className="cursor-pointer rounded-lg p-1 text-[#6E5F66] hover:bg-[#FAF7F8]"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <p className="mt-4 text-sm text-[#6E5F66]">
+              {isKm ? (
+                <>
+                  តើអ្នកប្រាកដទេថាចង់លុប{' '}
+                  <span className="font-semibold text-[#2A2226]">
+                    បន្ទប់ {roomToDelete.RoomNumber}
+                  </span>{' '}
+                  ចេញពីប្រព័ន្ធ?
+                </>
+              ) : (
+                <>
+                  Are you sure you want to remove{' '}
+                  <span className="font-semibold text-[#2A2226]">
+                    Room {roomToDelete.RoomNumber}
+                  </span>
+                  ?
+                </>
+              )}
+            </p>
+
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRoomToDelete(null)}
+                className="cursor-pointer rounded-xl border border-[#EADCE2] px-4 py-2 text-xs font-semibold text-[#6E5F66] hover:bg-[#FAF7F8]"
+              >
+                {t('cancelBtn')}
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+                className="cursor-pointer rounded-xl bg-[#A84F6B] px-5 py-2 text-xs font-semibold text-white hover:bg-[#8D3E58] disabled:opacity-60"
+              >
+                {isDeleting
+                  ? isKm
+                    ? 'កំពុងលុប...'
+                    : 'Deleting...'
+                  : isKm
+                    ? 'លុបបន្ទប់'
+                    : 'Delete'}
+              </button>
+            </div>
           </div>
         </div>
       )}

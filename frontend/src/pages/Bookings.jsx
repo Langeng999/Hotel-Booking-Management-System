@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { reservationsApi } from '../api/client'
 import {
   Plus,
   Search,
@@ -18,68 +19,22 @@ import {
 
 const TODAY_ISO = '2026-12-27'
 
-const INITIAL_RESERVATIONS = [
-  {
-    id: 'RES-101',
-    guest: 'Sok Dara',
-    phone: '+855 12 345 678',
-    rooms: 'Rm 101',
-    roomIds: [1],
-    checkIn: '2026-12-26',
-    checkOut: '2026-12-29',
-    status: 'Checked-in',
-    total: 225,
-    paid: 225,
-  },
-  {
-    id: 'RES-102',
-    guest: 'Elena Rostova',
-    phone: '+855 77 321 904',
-    rooms: 'Rm 201',
-    roomIds: [2],
-    checkIn: '2026-12-27',
-    checkOut: '2026-12-29',
-    status: 'Checked-in',
-    total: 240,
-    paid: 240,
-  },
-  {
-    id: 'RES-103',
-    guest: 'Bopha Meas',
-    phone: '+855 96 555 210',
-    rooms: 'Rm 301, 102',
-    roomIds: [3, 4],
-    checkIn: '2026-12-27',
-    checkOut: '2026-12-30',
-    status: 'Confirmed',
-    total: 450,
-    paid: 150,
-  },
-  {
-    id: 'RES-104',
-    guest: 'Marcus Chen',
-    phone: '+855 10 888 432',
-    rooms: 'Rm 104',
-    roomIds: [4],
-    checkIn: '2026-12-25',
-    checkOut: '2026-12-27',
-    status: 'Checked-out',
-    total: 290,
-    paid: 290,
-  },
-  {
-    id: 'RES-105',
-    guest: 'Chan Lina',
-    phone: '+855 89 441 920',
-    rooms: 'Rm 103',
-    roomIds: [3],
-    checkIn: '2026-12-29',
-    checkOut: '2026-12-31',
-    status: 'Pending',
-    total: 170,
-    paid: 0,
-  },
-]
+function toBooking(r) {
+  const status = r.status.toLowerCase().replace('_', '-')
+  return {
+    id: r.booking_code,
+    dbId: r.reservation_id,
+    guest: r.full_name,
+    phone: r.phone || '',
+    rooms: 'Rm ' + r.rooms.map((x) => x.room_number).join(', '),
+    roomIds: r.rooms.map((x) => x.room_id),
+    checkIn: r.check_in,
+    checkOut: r.check_out,
+    status: status.charAt(0).toUpperCase() + status.slice(1),
+    total: Number(r.total_amount),
+    paid: Number(r.paid),
+  }
+}
 
 const STATUS_TABS = [
   'All',
@@ -119,7 +74,15 @@ function getPaymentKey(total, paid) {
 
 function Bookings() {
   const { lang, t } = useLanguage()
-  const [reservations, setReservations] = useState(INITIAL_RESERVATIONS)
+  const [reservations, setReservations] = useState([])
+
+  useEffect(() => {
+    reservationsApi
+      .list()
+      .then(({ data }) => setReservations(data.map(toBooking)))
+      .catch((err) => console.error('Could not load bookings:', err))
+  }, [])
+
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [viewMode, setViewMode] = useState('calendar')
@@ -203,7 +166,15 @@ function Bookings() {
     ? getHolidayLabel(selectedDayIso, lang)
     : null
 
-  const updateStatus = (id, nextStatus) => {
+  const updateStatus = async (id, nextStatus) => {
+    const row = reservations.find((r) => r.id === id)
+    try {
+      await reservationsApi.updateStatus(row.dbId, nextStatus.toLowerCase().replace('-', '_'))
+    } catch (err) {
+      alert('Could not save status: ' + err.message)
+      return
+    }
+
     setReservations((prev) =>
       prev.map((row) => (row.id === id ? { ...row, status: nextStatus } : row))
     )

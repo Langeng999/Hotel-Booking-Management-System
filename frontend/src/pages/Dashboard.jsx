@@ -53,6 +53,9 @@ const INITIAL_BOOKINGS = [
     pavilion: 'Lotus Pavilion A',
     date: '2026-12-28',
     status: 'Confirmed',
+    paymentStatus: 'Paid',
+    paymentMethod: 'KHQR',
+    amount: 130,
   },
   {
     id: 'BK002',
@@ -60,6 +63,9 @@ const INITIAL_BOOKINGS = [
     pavilion: 'Lotus Pavilion B',
     date: '2026-12-29',
     status: 'Pending',
+    paymentStatus: 'Pending',
+    paymentMethod: 'CASH',
+    amount: 220,
   },
   {
     id: 'BK003',
@@ -67,6 +73,9 @@ const INITIAL_BOOKINGS = [
     pavilion: 'Lotus Pavilion C',
     date: '2026-12-30',
     status: 'Confirmed',
+    paymentStatus: 'Paid',
+    paymentMethod: 'CARD',
+    amount: 110,
   },
 ]
 
@@ -83,6 +92,29 @@ const STATUS_STYLE = {
   Pending: 'bg-[#FDF3E3] text-[#9A6B4C]',
   'Checked-in': 'bg-[#EEF6FD] text-[#2563EB]',
   Cancelled: 'bg-[#FBE8EC] text-[#9E2A3B]',
+}
+
+const PAYMENT_STATUS_META = {
+  Paid: {
+    en: 'Paid',
+    km: 'បានទូទាត់',
+    style: 'border-[#C5E5D6] bg-[#E6F4EE] text-[#1F6E54]',
+  },
+  Pending: {
+    en: 'Pending',
+    km: 'រង់ចាំទូទាត់',
+    style: 'border-[#F2DCB8] bg-[#FDF3E3] text-[#9A6B4C]',
+  },
+  Failed: {
+    en: 'Failed',
+    km: 'បរាជ័យ',
+    style: 'border-[#F3C5CE] bg-[#FBE8EC] text-[#9E2A3B]',
+  },
+  Refunded: {
+    en: 'Refunded',
+    km: 'បានសងវិញ',
+    style: 'border-[#DCE5F2] bg-[#EEF6FD] text-[#2563EB]',
+  },
 }
 
 const ROOM_STATUS_META = {
@@ -110,6 +142,12 @@ const ROOM_STATUS_META = {
     dot: 'bg-[#D9822B]',
     badge: 'border-[#F2DCB8] bg-[#FDF3E3] text-[#8A5A14]',
   },
+}
+
+function normalizePaymentStatus(status) {
+  if (!status) return 'Pending'
+  const lower = String(status).toLowerCase()
+  return lower.charAt(0).toUpperCase() + lower.slice(1)
 }
 
 function toIsoDate(year, monthIndex, day) {
@@ -173,6 +211,9 @@ function Dashboard() {
         pavilion: payload.RoomSummary || 'Lotus Pavilion A',
         date: payload.CheckInDate || TODAY_ISO,
         status: 'Confirmed',
+        paymentStatus: normalizePaymentStatus(payload.PaymentStatus || 'Pending'),
+        paymentMethod: payload.PaymentMethod || 'KHQR',
+        amount: Number(payload.TotalAmount) || 0,
       },
       ...prev,
     ])
@@ -268,7 +309,7 @@ function Dashboard() {
               </div>
             </div>
 
-            {/* Recent Bookings */}
+            {/* Recent Bookings + Payment Status */}
             <section className="overflow-hidden rounded-2xl border border-[#EADCE2] bg-white">
               <div className="flex items-center justify-between px-6 pt-5 pb-4">
                 <div>
@@ -277,8 +318,8 @@ function Dashboard() {
                   </h2>
                   <p className="text-xs text-[#6E5F66]">
                     {isKm
-                      ? 'បញ្ជីការកក់ចុងក្រោយ'
-                      : 'Latest pavilion reservations'}
+                      ? 'បញ្ជីការកក់ចុងក្រោយ និងស្ថានភាពទូទាត់'
+                      : 'Latest pavilion reservations & payment status'}
                   </p>
                 </div>
 
@@ -305,37 +346,66 @@ function Dashboard() {
                       <th className="px-6 py-3">
                         {isKm ? 'កាលបរិច្ឆេទ' : 'Date'}
                       </th>
-                      <th className="px-6 py-3">{t('status')}</th>
+                      <th className="px-6 py-3">
+                        {isKm ? 'ស្ថានភាពកក់' : 'Booking Status'}
+                      </th>
+                      <th className="px-6 py-3">
+                        {isKm ? 'ស្ថានភាពទូទាត់' : 'Payment Status'}
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EADCE2]/70">
-                    {bookings.map((row) => (
-                      <tr key={row.id} className="hover:bg-[#FDF9FA]">
-                        <td className="px-6 py-4 font-medium text-[#6E5F66]">
-                          {row.id}
-                        </td>
-                        <td className="px-6 py-4 font-medium text-[#2A2226]">
-                          {row.customer}
-                        </td>
-                        <td className="px-6 py-4 text-[#6E5F66]">
-                          {row.pavilion}
-                        </td>
-                        <td className="px-6 py-4 tabular-nums text-[#6E5F66]">
-                          {row.date}
-                        </td>
-                        <td className="px-6 py-4">
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
-                              STATUS_STYLE[row.status] ||
-                              'bg-[#FAF7F8] text-[#6E5F66]'
-                            }`}
-                          >
-                            <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                            {t(row.status)}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
+                    {bookings.map((row) => {
+                      const payKey = normalizePaymentStatus(row.paymentStatus)
+                      const payMeta =
+                        PAYMENT_STATUS_META[payKey] || PAYMENT_STATUS_META.Pending
+
+                      return (
+                        <tr key={row.id} className="hover:bg-[#FDF9FA]">
+                          <td className="px-6 py-4 font-medium text-[#6E5F66]">
+                            {row.id}
+                          </td>
+                          <td className="px-6 py-4 font-medium text-[#2A2226]">
+                            {row.customer}
+                          </td>
+                          <td className="px-6 py-4 text-[#6E5F66]">
+                            {row.pavilion}
+                          </td>
+                          <td className="px-6 py-4 tabular-nums text-[#6E5F66]">
+                            {row.date}
+                          </td>
+                          <td className="px-6 py-4">
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
+                                STATUS_STYLE[row.status] ||
+                                'bg-[#FAF7F8] text-[#6E5F66]'
+                              }`}
+                            >
+                              <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                              {t(row.status)}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="flex flex-col items-start gap-0.5">
+                              <Link
+                                to="/payments"
+                                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-opacity hover:opacity-85 ${payMeta.style}`}
+                              >
+                                <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                                {isKm ? payMeta.km : payMeta.en}
+                              </Link>
+                              {(row.paymentMethod || row.amount > 0) && (
+                                <span className="text-[11px] tabular-nums text-[#8E7A82]">
+                                  {row.paymentMethod || ''}
+                                  {row.paymentMethod && row.amount > 0 ? ' • ' : ''}
+                                  {row.amount > 0 ? `$${Number(row.amount).toFixed(0)}` : ''}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>

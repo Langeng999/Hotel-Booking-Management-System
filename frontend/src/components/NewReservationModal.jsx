@@ -100,7 +100,8 @@ function getOverlap(existingReservations, roomId, checkIn, checkOut) {
   return (
     existingReservations.find((r) => {
       if (Number(r.RoomID) !== Number(roomId)) return false
-      if (r.Status === 'Cancelled' || r.Status === 'Checked-out') return false
+      const s = String(r.Status || r.status || '').toLowerCase()
+      if (s === 'cancelled' || s === 'checked-out' || s === 'checked_out') return false
       return new Date(r.CheckInDate) < end && new Date(r.CheckOutDate) > start
     }) || null
   )
@@ -128,6 +129,9 @@ function NewReservationModal({
   const [showQuickAdd, setShowQuickAdd] = useState(false)
   const [newGuestName, setNewGuestName] = useState('')
   const [newGuestPhone, setNewGuestPhone] = useState('')
+
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
 
   useEffect(() => {
     setGuestList(guests)
@@ -210,9 +214,12 @@ function NewReservationModal({
     setShowQuickAdd(false)
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     if (invalidDates || selectedRooms.length === 0 || !guestId) return
+
+    setSubmitting(true)
+    setSubmitError('')
 
     const guestObj = guestList.find((g) => Number(g.GuestID) === Number(guestId))
     const roomLabels = selectedRooms
@@ -220,25 +227,39 @@ function NewReservationModal({
       .filter(Boolean)
       .map((num) => `Room ${num}`)
 
+    const firstRoom = rooms.find((r) => r.RoomID === selectedRooms[0])
+
     const payload = {
-      GuestID: guestId,
+      guest_id: Number(guestId),
+      check_in: checkIn,
+      check_out: checkOut,
+      room_ids: selectedRooms.map(Number),
+      nightly_rate: Number(firstRoom?.Rate ?? 0),
+      total_amount: totalRoomCost + totalServiceCost,
+      status: 'confirmed',
+      notes: Object.entries(selectedServices)
+        .map(([id, qty]) => {
+          const s = services.find((item) => item.ServiceID === Number(id))
+          return s ? `${s.ServiceName} x${qty}` : ''
+        })
+        .filter(Boolean)
+        .join(', '),
       GuestName: guestObj?.GuestName || `Guest #${guestId}`,
       RoomSummary: roomLabels.join(', ') || `${selectedRooms.length} Room(s)`,
-      CheckInDate: checkIn,
-      CheckOutDate: checkOut,
-      RoomIDs: selectedRooms,
-      Services: Object.entries(selectedServices).map(([id, qty]) => ({
-        ServiceID: Number(id),
-        Quantity: qty,
-      })),
-      TotalAmount: totalRoomCost + totalServiceCost,
-      Status: 'Confirmed',
     }
 
-    if (onSave) onSave(payload)
-    setSelectedRooms([])
-    setSelectedServices({})
-    onClose()
+    try {
+      if (onSave) {
+        await onSave(payload)
+      }
+      setSelectedRooms([])
+      setSelectedServices({})
+      onClose()
+    } catch (err) {
+      setSubmitError(err?.message || 'Failed to save reservation.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   if (!isOpen) return null
@@ -271,7 +292,6 @@ function NewReservationModal({
           onSubmit={handleSubmit}
           className="flex-1 space-y-6 overflow-y-auto px-6 py-5"
         >
-          {/* 1. Select Guest */}
           <div className="rounded-xl border border-[#EADCE2] bg-[#FDF9FA] p-4">
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <label className="text-xs font-semibold text-[#2A2226]">
@@ -327,7 +347,6 @@ function NewReservationModal({
             )}
           </div>
 
-          {/* Dates */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-[#2A2226]">
@@ -370,7 +389,6 @@ function NewReservationModal({
             </p>
           )}
 
-          {/* 2. Assign Room(s) */}
           <div>
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-[#2A2226]">
@@ -451,7 +469,6 @@ function NewReservationModal({
             </div>
           </div>
 
-          {/* 3. Optional Add-on Services */}
           <div>
             <span className="mb-2.5 block text-xs font-semibold text-[#2A2226]">
               {isKm ? '៣. សេវាកម្មបន្ថែម (ស្រេចចិត្ត)' : '3. Optional Add-on Services'}{' '}
@@ -523,13 +540,18 @@ function NewReservationModal({
             </div>
           </div>
 
-          {/* Summary & Submit */}
+          {submitError && (
+            <p className="rounded-lg bg-[#FBE8EC] px-3 py-2 text-xs font-medium text-[#9E2A3B]">
+              {submitError}
+            </p>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EADCE2] pt-4">
             <div className="text-xs text-[#6E5F66]">
               <span className="font-semibold text-[#2A2226]">
                 {selectedRooms.length} {isKm ? 'បន្ទប់' : 'room(s)'}
               </span>{' '}
-              • {nights} {isKm ? 'យប់' : 'night(s)'} • {isKm ? 'សរុប៖' : 'Total:'}{' '}
+              - {nights} {isKm ? 'យប់' : 'night(s)'} • {isKm ? 'សរុប៖' : 'Total:'}{' '}
               <span className="text-sm font-bold text-[#A84F6B]">
                 ${totalRoomCost + totalServiceCost}
               </span>
@@ -545,10 +567,10 @@ function NewReservationModal({
               </button>
               <button
                 type="submit"
-                disabled={invalidDates || selectedRooms.length === 0}
+                disabled={submitting || invalidDates || selectedRooms.length === 0}
                 className="cursor-pointer rounded-xl bg-[#C96A88] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#A84F6B] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {t('confirmBtn')}
+                {submitting ? (isKm ? 'កំពុងរក្សាទុក...' : 'Saving...') : t('confirmBtn')}
               </button>
             </div>
           </div>
